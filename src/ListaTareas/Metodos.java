@@ -1,3 +1,4 @@
+
 package ListaTareas;
 
 import javax.swing.*;
@@ -21,6 +22,9 @@ public class Metodos extends JFrame {
     private final JTextField campoTarea = new JTextField(22);
     private final JLabel etiquetaProgreso = new JLabel();
 
+    private final JComboBox<String> selectorPrioridad =
+            new JComboBox<>(new String[]{"Alta", "Media", "Baja"});
+
     private final List<Tarea> tareas = new ArrayList<>();
 
     private LocalDate fechaActual = LocalDate.now();
@@ -30,10 +34,12 @@ public class Metodos extends JFrame {
 
         String nombre;
         boolean completada;
+        String prioridad;
 
-        Tarea(String nombre, boolean completada) {
+        Tarea(String nombre, boolean completada, String prioridad) {
             this.nombre = nombre;
             this.completada = completada;
+            this.prioridad = prioridad;
         }
     }
 
@@ -87,14 +93,16 @@ public class Metodos extends JFrame {
         // Zona para añadir tareas
         JButton botonAnadir = new JButton("Añadir tarea");
 
-        JButton botonEliminar = new JButton("Eliminar tareas terminadas");
-        
+        JButton botonEliminar =
+                new JButton("Eliminar tareas terminadas");
+
         JButton botonEditar = new JButton("Editar tarea");
 
         JPanel entrada = new JPanel(new FlowLayout());
 
         entrada.setOpaque(false);
         entrada.add(campoTarea);
+        entrada.add(selectorPrioridad);
         entrada.add(botonAnadir);
 
         JPanel inferior = new JPanel(new BorderLayout(5, 5));
@@ -117,7 +125,6 @@ public class Metodos extends JFrame {
         principal.add(inferior, BorderLayout.SOUTH);
 
         setContentPane(principal);
-       
 
         // Eventos de los botones
         botonAnadir.addActionListener(e -> anadirTarea());
@@ -129,7 +136,7 @@ public class Metodos extends JFrame {
             guardarTareas();
             actualizarInterfaz();
         });
-        
+
         botonEditar.addActionListener(e -> editarTarea());
 
         actualizarInterfaz();
@@ -149,19 +156,22 @@ public class Metodos extends JFrame {
             return;
         }
 
-        tareas.add(new Tarea(nombre, false));
+        String prioridad =
+                (String) selectorPrioridad.getSelectedItem();
+
+        tareas.add(new Tarea(nombre, false, prioridad));
 
         campoTarea.setText("");
+        selectorPrioridad.setSelectedItem("Media");
 
         guardarTareas();
 
         actualizarInterfaz();
     }
-    
- // Editar una tarea existente
+
+    // Editar una tarea existente
     private void editarTarea() {
 
-        // Comprobar si hay tareas
         if (tareas.isEmpty()) {
 
             JOptionPane.showMessageDialog(
@@ -176,10 +186,12 @@ public class Metodos extends JFrame {
 
         for (int i = 0; i < tareas.size(); i++) {
 
-            opciones[i] = (i + 1) + ". " + tareas.get(i).nombre;
+            Tarea tarea = tareas.get(i);
+
+            opciones[i] = (i + 1) + ". [" +
+                    tarea.prioridad + "] " + tarea.nombre;
         }
 
-        // Crear una lista desplegable para seleccionar la tarea
         JComboBox<String> selector = new JComboBox<>(opciones);
 
         int resultado = JOptionPane.showConfirmDialog(
@@ -189,30 +201,25 @@ public class Metodos extends JFrame {
                 JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.QUESTION_MESSAGE);
 
-        // Si se pulsa Cancelar, no hacer nada
         if (resultado != JOptionPane.OK_OPTION) {
             return;
         }
 
-        // Obtener la tarea seleccionada
         int indice = selector.getSelectedIndex();
 
         Tarea tareaSeleccionada = tareas.get(indice);
 
-        // Pedir el nuevo nombre
         String nuevoNombre = JOptionPane.showInputDialog(
                 this,
                 "Introduce el nuevo nombre de la tarea:",
                 tareaSeleccionada.nombre);
 
-        // Si se pulsa Cancelar, no hacer nada
         if (nuevoNombre == null) {
             return;
         }
 
         nuevoNombre = nuevoNombre.trim();
 
-        // Comprobar que el nombre no está vacío
         if (nuevoNombre.isEmpty()) {
 
             JOptionPane.showMessageDialog(
@@ -222,10 +229,9 @@ public class Metodos extends JFrame {
             return;
         }
 
-        // Modificar la tarea
+        // Modificar el nombre sin alterar la prioridad
         tareaSeleccionada.nombre = nuevoNombre;
 
-        // Guardar y actualizar
         guardarTareas();
 
         actualizarInterfaz();
@@ -238,7 +244,8 @@ public class Metodos extends JFrame {
 
         for (Tarea tarea : tareas) {
 
-            JCheckBox casilla = new JCheckBox(tarea.nombre);
+            JCheckBox casilla = new JCheckBox(
+                    "[" + tarea.prioridad + "] " + tarea.nombre);
 
             casilla.setSelected(tarea.completada);
 
@@ -260,7 +267,6 @@ public class Metodos extends JFrame {
                 guardarTareas();
 
                 actualizarInterfaz();
-
             });
 
             panelTareas.add(casilla);
@@ -308,20 +314,37 @@ public class Metodos extends JFrame {
             for (int i = 1; i < lineas.size(); i++) {
 
                 String[] partes =
-                        lineas.get(i).split("\\t", 2);
+                        lineas.get(i).split("\\t", 3);
 
-                if (partes.length != 2) {
+                if (partes.length < 2) {
                     continue;
                 }
 
                 boolean completada =
                         Boolean.parseBoolean(partes[0]);
 
+                String prioridad;
+                String nombreCodificado;
+
+                if (partes.length == 2) {
+
+                    // Formato antiguo: prioridad Media por defecto
+                    prioridad = "Media";
+                    nombreCodificado = partes[1];
+
+                } else {
+
+                    // Formato nuevo
+                    prioridad = partes[1];
+                    nombreCodificado = partes[2];
+                }
+
                 String nombre = new String(
-                        Base64.getDecoder().decode(partes[1]),
+                        Base64.getDecoder().decode(nombreCodificado),
                         StandardCharsets.UTF_8);
 
-                tareas.add(new Tarea(nombre, completada));
+                tareas.add(
+                        new Tarea(nombre, completada, prioridad));
             }
 
             LocalDate hoy = LocalDate.now();
@@ -360,7 +383,9 @@ public class Metodos extends JFrame {
                                     StandardCharsets.UTF_8));
 
             lineas.add(
-                    tarea.completada + "\t" + nombreCodificado);
+                    tarea.completada + "\t"
+                    + tarea.prioridad + "\t"
+                    + nombreCodificado);
         }
 
         try {
@@ -378,6 +403,4 @@ public class Metodos extends JFrame {
                     + e.getMessage());
         }
     }
-
 }
-
